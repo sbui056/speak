@@ -16,6 +16,9 @@ public struct SessionState: Equatable, Sendable {
     public var restartAdvised = false
     /// When the hotkey was first seen up while still listening.
     public var keyUpSince: KeyTime?
+    /// Started by an external trigger, so no hotkey is held: the stuck-key poll
+    /// and hotkey releases and chords don't end it.
+    public var external = false
     /// The mode this session was started in; a change mid-session applies next time.
     public var sessionMode: RewriteMode = .literal
     /// Waiting for `.literalReady` after the transcript arrived.
@@ -57,6 +60,7 @@ public struct SessionState: Equatable, Sendable {
         usedPartialFallback = false
         restartAdvised = false
         keyUpSince = nil
+        external = false
         sessionMode = .literal
         preparingLiteral = false
         resultNote = nil

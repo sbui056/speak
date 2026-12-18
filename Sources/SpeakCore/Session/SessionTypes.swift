@@ -82,6 +82,14 @@ public enum SessionEvent: Equatable, Sendable {
     /// Hotkey state, from the periodic poll or after the event tap is re-enabled.
     case keyState(isDown: Bool, at: KeyTime)
 
+    // External trigger (distributed notifications from another app or script)
+    /// Start listening now, without the hold delay. Ignored unless idle.
+    case externalStart(at: KeyTime)
+    /// End capture and process it, like releasing the hotkey. Ignored unless arming or listening.
+    case externalStop(at: KeyTime)
+    /// Start if idle; stop if arming or listening; otherwise ignored.
+    case externalToggle(at: KeyTime)
+
     // Audio
     case audioStarted(SessionID)
     case audioFailed(SessionID, AudioFailure)
@@ -161,4 +169,15 @@ public enum Effect: Equatable, Sendable {
     case hideHUD
     /// Cancel every task and timer that belongs to the session.
     case endSession(SessionID)
+}
+
+/// Commands another app or script can send through distributed notifications.
+public enum ExternalTrigger: String, CaseIterable, Sendable {
+    case toggle
+    case start
+    case stop
+
+    /// Names are io.github.sbui056.speak. followed by the command.
+    public static let notificationPrefix = "io.github.sbui056.speak."
+    public var notificationName: String { Self.notificationPrefix + rawValue }
 }
