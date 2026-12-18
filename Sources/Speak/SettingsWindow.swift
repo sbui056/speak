@@ -154,6 +154,10 @@ private struct SettingsView: View {
             }
 
             Section("General") {
+                Toggle("Auto-submit after paste", isOn: $app.pressReturnAfterPaste)
+                Text("Presses Return after pasting so chats and prompts submit automatically.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Toggle("Start and stop sounds", isOn: $app.soundsOn)
                 Toggle("Launch at login", isOn: Binding(get: { app.launchAtLogin },
                                                         set: { app.setLaunchAtLogin($0) }))

@@ -15,9 +15,14 @@ public final class FakeDeliveryEnvironment: DeliveryEnvironment {
         public var secureInput = false
         /// Modifiers report down for this many polls, then up.
         public var modifierPolls = 0
+        public var commandReleases = 0
+        /// The fake modifier being held is Shift, which a Command release must not clear.
+        public var shiftHeldInFake = false
         public var layout: [UInt16: Character] = [9: "v"]
         public var pastes: [UInt16] = []
         public var undos: [UInt16] = []
+        /// How many times Return was posted.
+        public var returns = 0
         /// What `activate` does: bring that PID to the front, or ignore the request.
         public var activationWorks = true
         public var activations: [Int32] = []
@@ -37,7 +42,9 @@ public final class FakeDeliveryEnvironment: DeliveryEnvironment {
 
     public func update(_ change: (inout World) -> Void) { world.withLock { change(&$0) } }
     public var pastes: [UInt16] { world.withLock { $0.pastes } }
+    public var commandReleases: Int { world.withLock { $0.commandReleases } }
     public var undos: [UInt16] { world.withLock { $0.undos } }
+    public var returns: Int { world.withLock { $0.returns } }
     public var activations: [Int32] { world.withLock { $0.activations } }
 
     public func holdPastes() { pasteHold.withLock { $0.enabled = true } }
@@ -75,6 +82,14 @@ public final class FakeDeliveryEnvironment: DeliveryEnvironment {
     }
 
     public func postUndo(keyCode: UInt16) async { world.withLock { $0.undos.append(keyCode) } }
+    public func postReturn() async { world.withLock { $0.returns += 1 } }
+    public func releaseSyntheticCommand() async {
+        // Like macOS after the release: a Command left down by the paste clears; a held Shift stays.
+        world.withLock { w in
+            w.commandReleases += 1
+            if w.modifierPolls > 0, !w.shiftHeldInFake { w.modifierPolls = 0 }
+        }
+    }
 
     public func activate(pid: Int32) async {
         world.withLock { w in
