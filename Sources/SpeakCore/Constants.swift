@@ -27,6 +27,11 @@ public enum Constants {
     public static let restore: Duration = .milliseconds(600)
     /// Restore delay for apps that read the pasteboard slowly (see `slowPasteApps`).
     public static let restoreSlow: Duration = .milliseconds(1500)
+    /// Delay after a paste before Return is pressed ("Auto-submit after paste"),
+    /// so the app has taken the pasted text.
+    public static let returnSettle: Duration = .milliseconds(150)
+    /// The same delay for apps that read the pasteboard slowly (see `slowPasteApps`).
+    public static let returnSettleSlow: Duration = .milliseconds(1200)
     /// Remote-desktop, VM, and Citrix clients forward the pasteboard asynchronously.
     public static let slowPasteApps: Set<String> = [
         "com.microsoft.rdc.macos",

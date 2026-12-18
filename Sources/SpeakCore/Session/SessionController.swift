@@ -29,6 +29,8 @@ public final class SessionController {
     @ObservationIgnored public var onPreviewChange: ((PreviewContent?) -> Void)?
     /// Called with every delivery result (pasted, or copied and why), for logging.
     @ObservationIgnored public var onDelivered: ((DeliveryOutcome) -> Void)?
+    /// Called after a dictation's paste with whether auto-submit pressed Return, or why not. Flags only.
+    @ObservationIgnored public var onReturnAfterPaste: ((String) -> Void)?
     /// Called with the text a session gave the user (pasted or copied), for history.
     @ObservationIgnored public var onFinished: ((String) -> Void)?
     /// Called when the model's reply failed validation, with why, for logging. Never sees text.
@@ -43,6 +45,8 @@ public final class SessionController {
     @ObservationIgnored public var onCue: ((SoundCue) -> Void)?
     /// The key the poll asks about when a key-up may have been lost.
     @ObservationIgnored public var hotkeyChoice: HotkeyChoice = .rightOption
+    /// Press Return after a dictation is pasted. Not used by Paste last transcript or the Settings test field.
+    @ObservationIgnored public var pressReturnAfterPaste = false
 
     @ObservationIgnored private let audio: any AudioSource
     @ObservationIgnored private let transcriber: any Transcriber
@@ -237,6 +241,7 @@ public final class SessionController {
             let deliverer = self.deliverer
             let clock = self.clock
             let returnToApp = if case .handoff = effect { true } else { false }
+            let pressReturn = self.pressReturnAfterPaste
             // Tracked, so sleep or quit mid-delivery cancels the paste.
             rt.cancellable.append(Task { [weak self] in
                 let context = await press?.value
@@ -247,10 +252,13 @@ public final class SessionController {
                     activate = await clock.measure { await deliverer.activate(pid) }
                 }
                 var (outcome, timings) = await deliverer.deliverTimed(
-                    text, context: context, modifierWait: returnToApp ? Constants.handoffModWait : Constants.modWait)
+                    text, context: context, modifierWait: returnToApp ? Constants.handoffModWait : Constants.modWait,
+                    pressReturn: pressReturn)
+                let returnNote = await deliverer.lastReturnNote
                 timings.activate = activate ?? (returnToApp ? .zero : nil)
                 // A delivery the watchdog already gave up on belongs to no timed dictation.
                 if let self, state.current == id, state.phase == .delivering { onStage?(.delivered(timings)) }
+                if case .inserted = outcome, let returnNote { self?.onReturnAfterPaste?(returnNote) }
                 self?.send(.delivered(id, outcome))
             })
         case .copyToPasteboard(let text):

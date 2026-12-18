@@ -13,6 +13,8 @@ public actor Deliverer {
     private var undo: (offer: UndoOffer, expiry: Task<Void, Never>)?
     /// Why the last paste didn't get an undo offer, for logs.
     private var lastUndoSkip: String?
+    /// Whether auto-submit pressed Return after the last paste, or why it didn't. Flags only.
+    public private(set) var lastReturnNote: String?
 
     private struct PendingRestore {
         let snapshot: PasteboardSnapshot
@@ -38,15 +40,20 @@ public actor Deliverer {
 
     /// Pastes or copies `text`. Cancelling the caller before the write abandons it.
     /// `modifierWait` is how long held modifier keys may delay the paste.
+    /// `pressReturn`: after a real paste (not a copy, and not into Speak's own test
+    /// field), press Return so chats and prompts submit.
     public func deliver(_ text: String, context: PressContext?,
-                        modifierWait: Duration = Constants.modWait) async -> DeliveryOutcome {
-        await deliverTimed(text, context: context, modifierWait: modifierWait).outcome
+                        modifierWait: Duration = Constants.modWait, pressReturn: Bool = false) async -> DeliveryOutcome {
+        await deliverTimed(text, context: context, modifierWait: modifierWait, pressReturn: pressReturn).outcome
     }
 
     /// `deliver`, plus how long it waited on held modifiers and how long the rest took.
-    public func deliverTimed(_ text: String, context: PressContext?, modifierWait: Duration = Constants.modWait)
+    public func deliverTimed(_ text: String, context: PressContext?, modifierWait: Duration = Constants.modWait,
+                             pressReturn: Bool = false)
         async -> (outcome: DeliveryOutcome, timings: DeliveryTimings) {
-        await serially { await $0.deliverNow(text, context: context, modifierWait: modifierWait) }
+        await serially {
+            await $0.deliverNow(text, context: context, modifierWait: modifierWait, pressReturn: pressReturn)
+        }
     }
 
     /// A plain, retrievable copy (Copy last).
@@ -117,18 +124,20 @@ public actor Deliverer {
         return await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
     }
 
-    private func deliverNow(_ text: String, context: PressContext?,
-                            modifierWait: Duration) async -> (outcome: DeliveryOutcome, timings: DeliveryTimings) {
+    private func deliverNow(_ text: String, context: PressContext?, modifierWait: Duration,
+                            pressReturn: Bool) async -> (outcome: DeliveryOutcome, timings: DeliveryTimings) {
         var outcome = DeliveryOutcome.empty
         var modWait = Duration.zero
         let total = await clock.measure {
-            outcome = await deliverMeasured(text, context: context, modifierWait: modifierWait, modWait: &modWait)
+            outcome = await deliverMeasured(text, context: context, modifierWait: modifierWait,
+                                            pressReturn: pressReturn, modWait: &modWait)
         }
         return (outcome, DeliveryTimings(modWait: modWait, paste: total - modWait))
     }
 
     private func deliverMeasured(_ text: String, context: PressContext?, modifierWait: Duration,
-                                 modWait: inout Duration) async -> DeliveryOutcome {
+                                 pressReturn: Bool, modWait: inout Duration) async -> DeliveryOutcome {
+        lastReturnNote = nil
         await restorePending()
         var modifiersHeld = false
         modWait = await clock.measure { modifiersHeld = await waitForModifiers(upTo: modifierWait) }
@@ -154,6 +163,13 @@ public actor Deliverer {
         case .paste:
             await recordUndo(for: text, pid: snapshot.frontmostPID, focus: focusNow)
             await paste(text)
+            if !pressReturn {
+                lastReturnNote = "skipped disabled"
+            } else if snapshot.ownField {
+                lastReturnNote = "skipped ownField"
+            } else {
+                await pressReturnIfStillSafe(targetPID: snapshot.frontmostPID)
+            }
             return .inserted
         }
     }
@@ -184,6 +200,47 @@ public actor Deliverer {
             await self?.restoreNow()
         }
         pending = PendingRestore(snapshot: saved, ourChangeCount: ours, timer: timer)
+    }
+
+    /// Waits for the paste to land, then presses Return if it's still safe: the
+    /// session wasn't cancelled, the same app is still in front, and no modifier
+    /// is held (Return plus a modifier could trigger something else). The Undo
+    /// offer is withdrawn, since Return may already have submitted the text.
+    private func pressReturnIfStillSafe(targetPID: Int32?) async {
+        lastReturnNote = nil
+        let bundleID = await env.frontmostBundleID() ?? ""
+        let delay = Constants.slowPasteApps.contains(bundleID) ? Constants.returnSettleSlow : Constants.returnSettle
+        guard await Deadline(after: delay, on: clock).reached(), !Task.isCancelled else {
+            lastReturnNote = "skipped cancelled"
+            return
+        }
+        // Speak's own synthetic ⌘V can leave Command showing as down until the next real
+        // key, so release it once the paste has landed, then give any other modifier a
+        // short time to clear instead of treating it as the user holding a key.
+        await env.releaseSyntheticCommand()
+        var waited: Duration = .zero
+        while await env.modifiersDown(), waited < Constants.modWait {
+            _ = await Deadline(after: Self.pollStep, on: clock).reached()
+            waited += Self.pollStep
+        }
+        if Task.isCancelled {
+            lastReturnNote = "skipped cancelled"
+            return
+        }
+        let frontmost = await env.frontmostPID()
+        guard frontmost == targetPID else {
+            lastReturnNote = "skipped appChanged targetKnown=\(targetPID != nil) frontKnown=\(frontmost != nil)"
+            return
+        }
+        guard !(await env.modifiersDown()) else {
+            lastReturnNote = "skipped modifiersDown waitedMs=\(waited / .milliseconds(1))"
+            return
+        }
+        await env.postReturn()
+        lastReturnNote = "sent waitedModifiersMs=\(waited / .milliseconds(1))"
+        undo?.expiry.cancel()
+        undo = nil
+        lastUndoSkip = "return pressed"
     }
 
     private func restoreIfUnchanged(_ pending: PendingRestore) async {

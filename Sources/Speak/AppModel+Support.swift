@@ -27,6 +27,7 @@ extension AppModel {
                        ("hotkey", hotkey.rawValue), ("language", locale.identifier),
                        ("history", historyOn ? "last\(Constants.historyMax)" : "off"),
                        ("sounds", soundsOn ? "on" : "off"),
+                       ("pressReturnAfterPaste", pressReturnAfterPaste ? "on" : "off"),
                        ("launchAtLogin", launchAtLogin ? (loginNeedsApproval ? "needsApproval" : "on") : "off"),
                        ("dictionaryTerms", String(dictionary.terms.count)), ("fake", String(isFake))],
             timings: timings

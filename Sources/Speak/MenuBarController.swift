@@ -96,6 +96,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
         modes.addItem(.separator())
         modes.addItem(previewItem(enabled: reason == nil))
+        modes.addItem(autoSubmitItem(enabled: reason == nil))
         if let reason {
             modes.addItem(.separator())
             let why = NSMenuItem(title: reason, action: nil, keyEquivalent: "")
@@ -104,6 +105,23 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         }
         mode.submenu = modes
         return mode
+    }
+
+    /// "Auto-submit after paste ▸ Off / On", right under Show preview.
+    /// Disabled under the same condition as Show preview, so the two match.
+    private func autoSubmitItem(enabled: Bool) -> NSMenuItem {
+        let autoSubmit = NSMenuItem(title: "Auto-submit after paste", action: nil, keyEquivalent: "")
+        let choices = NSMenu()
+        for (title, on) in [("On", true), ("Off", false)] {
+            let entry = item(title, #selector(autoSubmitClicked(_:)))
+            entry.representedObject = on
+            entry.state = app.pressReturnAfterPaste == on ? .on : .off
+            entry.isEnabled = enabled
+            choices.addItem(entry)
+        }
+        autoSubmit.submenu = choices
+        autoSubmit.isEnabled = enabled
+        return autoSubmit
     }
 
     private func previewItem(enabled: Bool) -> NSMenuItem {
@@ -151,6 +169,11 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func previewClicked(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let policy = PreviewPolicy(rawValue: raw) else { return }
         app.previewPolicy = policy
+    }
+
+    @objc private func autoSubmitClicked(_ sender: NSMenuItem) {
+        guard let on = sender.representedObject as? Bool else { return }
+        app.pressReturnAfterPaste = on
     }
 
     @objc private func dictionaryClicked() { openDictionary() }

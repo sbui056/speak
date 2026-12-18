@@ -150,6 +150,10 @@ public protocol DeliveryEnvironment: Sendable {
     func postPaste(keyCode: UInt16) async
     /// Posts ⌘Z (with the layout's "z" keycode).
     func postUndo(keyCode: UInt16) async
+    /// Posts Return with no modifiers, so chats and prompts submit instead of adding a newline.
+    func postReturn() async
+    /// Releases a Command key that Speak's own synthetic ⌘V left showing as down.
+    func releaseSyntheticCommand() async
     /// Asks the app to come to the front. Doesn't wait for it.
     func activate(pid: Int32) async
     /// The element's text length in UTF-16 units, if Accessibility can read it.

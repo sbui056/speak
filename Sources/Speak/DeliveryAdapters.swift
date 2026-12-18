@@ -63,8 +63,28 @@ final class SystemDeliveryEnvironment: DeliveryEnvironment {
 
     func modifiersDown() async -> Bool {
         let flags = CGEventSource.flagsState(.combinedSessionState)
-        return !flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty
+        let flagged = flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
+        if !flagged.isEmpty {
+            // Diagnostic: modifier flags and per-key states only, never typed keys or text.
+            let hid = CGEventSource.flagsState(.hidSystemState).rawValue
+            let keys: [(String, CGKeyCode)] = [("lcmd", 55), ("rcmd", 54), ("lopt", 58), ("ropt", 61),
+                                               ("lctl", 59), ("rctl", 62), ("lshift", 56), ("rshift", 60)]
+            let session = keys.filter { CGEventSource.keyState(.combinedSessionState, key: $0.1) }.map { $0.0 }
+            let hardware = keys.filter { CGEventSource.keyState(.hidSystemState, key: $0.1) }.map { $0.0 }
+            let detail = "combined=0x" + String(flags.rawValue, radix: 16) + " hid=0x" + String(hid, radix: 16)
+                + " sessionKeys=" + session.joined(separator: ",") + " hidKeys=" + hardware.joined(separator: ",")
+            if detail != Self.lastModifierDetail {
+                Self.lastModifierDetail = detail
+                Log.insert.info("modifiers down \(detail, privacy: .public)")
+            }
+        } else {
+            Self.lastModifierDetail = nil
+        }
+        return !flagged.isEmpty
     }
+
+    /// Last logged modifier state, so polling doesn't repeat the same line.
+    nonisolated(unsafe) private static var lastModifierDetail: String?
 
     func keyboardLayout() async -> [UInt16: Character] {
         // Text Input Sources must be used on the main thread.
@@ -77,6 +97,31 @@ final class SystemDeliveryEnvironment: DeliveryEnvironment {
 
     func postUndo(keyCode: UInt16) async {
         postCommand(keyCode)
+    }
+
+    func releaseSyntheticCommand() async {
+        // Speak's ⌘V is a V key with the Command flag, with no Command key-up. On this Mac that
+        // leaves Left Command showing as down (flag and key state) until the next real key.
+        // Post Left Command up, unless the right Command key is the one down.
+        guard !CGEventSource.keyState(.combinedSessionState, key: 54) else { return }
+        let source = CGEventSource(stateID: .privateState)
+        let up = CGEvent(keyboardEventSource: source, virtualKey: 55, keyDown: false)
+        up?.type = .flagsChanged
+        up?.flags = []
+        up?.post(tap: .cghidEventTap)
+    }
+
+    func postReturn() async {
+        // A private source and cleared flags, so a held Shift or Option doesn't turn
+        // Return into a newline in apps like Telegram or Slack.
+        let source = CGEventSource(stateID: .privateState)
+        let returnKey: CGKeyCode = 36
+        let down = CGEvent(keyboardEventSource: source, virtualKey: returnKey, keyDown: true)
+        let up = CGEvent(keyboardEventSource: source, virtualKey: returnKey, keyDown: false)
+        down?.flags = []
+        up?.flags = []
+        down?.post(tap: .cghidEventTap)
+        up?.post(tap: .cghidEventTap)
     }
 
     func activate(pid: Int32) async {

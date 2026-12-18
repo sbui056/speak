@@ -80,6 +80,15 @@ final class AppModel {
         }
     }
 
+    /// Press Return after a dictation is pasted, so chats and prompts submit. Off by default.
+    var pressReturnAfterPaste: Bool {
+        didSet {
+            UserDefaults.standard.set(pressReturnAfterPaste, forKey: Keys.pressReturnAfterPaste)
+            controller.pressReturnAfterPaste = pressReturnAfterPaste
+            Log.session.info("auto-submit after paste on=\(self.pressReturnAfterPaste, privacy: .public)")
+        }
+    }
+
     var hotkey: HotkeyChoice {
         didSet {
             UserDefaults.standard.set(hotkey.rawValue, forKey: Keys.hotkey)
@@ -107,6 +116,7 @@ final class AppModel {
         static let alwaysPreview = "alwaysPreview"
         static let history = "history"
         static let sounds = "sounds"
+        static let pressReturnAfterPaste = "pressReturnAfterPaste"
     }
 
     // MARK: Lifecycle
@@ -128,6 +138,7 @@ final class AppModel {
         history = HistoryModel(files: .standard, isOn: historyOn)
         usage = UsageModel(files: .standard)
         soundsOn = defaults.bool(forKey: Keys.sounds)
+        pressReturnAfterPaste = defaults.bool(forKey: Keys.pressReturnAfterPaste)
 
         let clock = ContinuousClock()
         var hotkeySource: any HotkeySource = EventTapHotkey()
@@ -164,6 +175,7 @@ final class AppModel {
         dictionary = DictionaryModel(files: .standard)
         permissions = PermissionsModel(checker: SystemPermissionChecker(), clock: clock)
         controller.hotkeyChoice = hotkey
+        controller.pressReturnAfterPaste = pressReturnAfterPaste
         controller.language = savedLocale.identifier
         controller.terms = dictionary.terms
         controller.pairs = dictionary.pairs
@@ -192,6 +204,9 @@ final class AppModel {
         }
         controller.onDelivered = { outcome in
             Log.insert.info("delivery \(String(describing: outcome), privacy: .public)")
+        }
+        controller.onReturnAfterPaste = { note in
+            Log.insert.info("auto-submit \(note, privacy: .public)")
         }
         controller.onFinished = { [weak self] text in
             self?.finishTiming(previewed: false)
