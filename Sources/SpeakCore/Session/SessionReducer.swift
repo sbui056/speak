@@ -22,9 +22,15 @@ struct Reducer {
         switch event {
         case .pressed(let at): press(at: at)
         case .released(let at): release(at: at)
-        case .chord: if state.phase == .arming || state.phase == .listening { discard() }
+        case .chord:
+            // Typing during an external session isn't a chord on a held key.
+            if !state.external, state.phase == .arming || state.phase == .listening { discard() }
         case .cancel: cancel()
         case .keyState(let isDown, let at): keyState(isDown: isDown, at: at)
+        case .externalStart(let at): externalStart(at: at)
+        case .externalStop(let at): externalStop(at: at)
+        case .externalToggle(let at):
+            if state.phase == .idle { externalStart(at: at) } else { externalStop(at: at) }
 
         case .audioStarted: break
         case .audioFailed(_, let failure): audioFailed(failure)
@@ -81,6 +87,8 @@ struct Reducer {
     }
 
     mutating func release(at: KeyTime) {
+        // An externally started session has no held key; a stray release isn't its end.
+        guard !state.external else { return }
         switch state.phase {
         case .arming:
             // The hold timer may simply not have been processed yet.
@@ -105,7 +113,7 @@ struct Reducer {
     }
 
     mutating func keyState(isDown: Bool, at: KeyTime) {
-        guard state.phase == .listening else { return }
+        guard state.phase == .listening, !state.external else { return }
         if isDown {
             state.keyUpSince = nil
             return
@@ -113,6 +121,46 @@ struct Reducer {
         let since = state.keyUpSince ?? at
         state.keyUpSince = since
         if at - since >= Constants.stuck { discard() }
+    }
+
+    // MARK: External trigger
+
+    /// Same checks and setup as a press, but listening starts at once: there is
+    /// no hold to wait out, so the hold timer and the arming phase are skipped.
+    mutating func externalStart(at: KeyTime) {
+        if state.phase == .awaitingAcceptance { return emit(.showHUD(.error(.busy))) }
+        guard state.phase == .idle, !state.terminating else { return }
+        guard state.micGranted else { return emit(.showHUD(.error(.mic))) }
+        switch state.model {
+        case .installed: break
+        case .downloading(let percent): return emit(.showHUD(.error(.modelDownloading(percent: percent))))
+        case .unavailable(let language): return emit(.showHUD(.error(.modelUnavailable(language: language))))
+        }
+        state.lastIssued += 1
+        state.current = SessionID(state.lastIssued)
+        state.pressedAt = at
+        state.sessionMode = state.mode
+        state.external = true
+        emit(.capturePressContext(state.current!), .startCapture(state.current!))
+        startListening()
+    }
+
+    /// Like a release after the hold: too short or silent clips are dropped quietly.
+    /// Works on a hotkey session too, so an external stop always ends capture.
+    mutating func externalStop(at: KeyTime) {
+        switch state.phase {
+        case .arming:
+            if at - state.pressedAt >= Constants.hold {
+                startListening()
+                endCapture(at: at)
+            } else {
+                discard()
+            }
+        case .listening:
+            endCapture(at: at)
+        default:
+            break
+        }
     }
 
     // MARK: Capture

@@ -113,6 +113,21 @@ public final class SessionController {
         }
     }
 
+    /// An external trigger (a distributed notification). A start restores the
+    /// previous paste's clipboard early, like a hotkey press.
+    public func externalTrigger(_ trigger: ExternalTrigger) {
+        let at = hotkey.now()
+        switch trigger {
+        case .start: send(.externalStart(at: at))
+        case .stop: send(.externalStop(at: at))
+        case .toggle: send(.externalToggle(at: at))
+        }
+        if trigger != .stop, state.phase == .idle {
+            let deliverer = self.deliverer
+            Task { await deliverer.restoreNow() }
+        }
+    }
+
     /// Quit: stop the mic, keep any undelivered text, put the clipboard back.
     public func shutdown() async {
         // The reducer's stopAudio closes the mic through the ordered audio chain.
