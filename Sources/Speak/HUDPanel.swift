@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SpeakCore
 import SwiftUI
 
@@ -33,11 +34,27 @@ final class HUDPanelController {
             return
         }
         let wasVisible = panel.isVisible
-        if !wasVisible { position() }
+        if !wasVisible {
+            position()
+            rejoinAllSpaces()
+        }
         panel.orderFrontRegardless()
         if !wasVisible {
             Log.session.info("hud shown visible=\(self.panel.isVisible, privacy: .public) activeSpace=\(self.panel.isOnActiveSpace, privacy: .public) occluded=\(!self.panel.occlusionState.contains(.visible), privacy: .public) y=\(Int(self.panel.frame.minY), privacy: .public)")
         }
+    }
+
+    /// A hidden panel with .canJoinAllSpaces can be pinned by the window server to
+    /// the Space where it was last ordered out, so the next show lands on that Space
+    /// and not on the active one, including another app's full-screen or Split View
+    /// Space. Setting the same behavior again is ignored; dropping .canJoinAllSpaces
+    /// and restoring it after a flush makes the panel join every Space again.
+    private func rejoinAllSpaces() {
+        let behavior = panel.collectionBehavior
+        guard behavior.contains(.canJoinAllSpaces) else { return }
+        panel.collectionBehavior = behavior.subtracting(.canJoinAllSpaces)
+        CATransaction.flush()
+        panel.collectionBehavior = behavior
     }
 
     /// Bottom-center of the screen that has the pointer.
