@@ -35,6 +35,15 @@ public enum Constants {
         "com.parallels.desktop.console",
         "com.utmapp.UTM",
     ]
+    /// Browsers can report no focused element while the cursor is in a web page's text box.
+    public static let browsers: Set<String> = [
+        "com.google.Chrome",
+        "com.apple.Safari",
+        "org.mozilla.firefox",
+        "com.microsoft.edgemac",
+        "com.brave.Browser",
+        "company.thebrowser.Browser",
+    ]
     /// A rewrite still running after this long is dropped and the literal text used.
     public static let rewriteTimeout: Duration = .milliseconds(2500)
     /// While a Concise or Polished dictation is held, the model is prewarmed again this
@@ -59,6 +68,8 @@ public enum Constants {
     public static let undo: Duration = .seconds(30)
     /// HUD display time for errors.
     public static let hudError: Duration = .seconds(4)
+    /// HUD display time when the text was copied (or only maybe pasted): nothing to act on.
+    public static let hudCopied: Duration = .milliseconds(1500)
     /// HUD display time for results.
     public static let hudOK: Duration = .seconds(1)
     /// Identical errors within this window are shown once.

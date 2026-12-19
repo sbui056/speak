@@ -83,6 +83,8 @@ private struct HUDView: View {
     let controller: SessionController
     let openSettings: () -> Void
     @State private var listeningSince = Date()
+    /// Where the pointer was when the current content appeared.
+    @State private var pointerAtShow: NSPoint?
 
     var body: some View {
         Group {
@@ -107,7 +109,17 @@ private struct HUDView: View {
         .padding(.vertical, 12)
         .frame(width: 360, alignment: .leading)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .onHover { controller.hud.hover($0) }
+        .onContinuousHover { phase in
+            switch phase {
+            case .active:
+                // A pointer that was already resting here (a chat box sits in the same
+                // spot) isn't the user reaching for the HUD, so it must not keep it open.
+                if let pointerAtShow, NSEvent.mouseLocation != pointerAtShow { controller.hud.hover(true) }
+            case .ended:
+                controller.hud.hover(false)
+            }
+        }
+        .onChange(of: controller.hud.content, initial: true) { pointerAtShow = NSEvent.mouseLocation }
         .onChange(of: isListening) { _, now in if now { listeningSince = Date() } }
     }
 

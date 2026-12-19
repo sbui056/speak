@@ -20,7 +20,7 @@ Speak is a menu-bar app built on Apple's SpeechAnalyzer and on-device Foundation
 - Polished keeps your facts. If a rewrite changes a number, date, name, acronym, dictionary term, or a "not", Speak inserts what you said instead.
 - A dictionary for names and jargon, replacements for words it keeps mishearing ("pool request" → "pull request"), and an optional pack of about 70 common tech terms.
 - Undo insert for 30 seconds, and paste or copy the last transcript from the menu bar.
-- When Speak can't paste (no text field, a password field, keys still held), it copies the text and tells you why.
+- When Speak can't paste (no text field, a password field, keys still held), it copies the text and tells you why. Browsers sometimes hide whether a text box is focused; there it pastes anyway and leaves the text on the clipboard too.
 - Optional history of your last 50 dictations, as text only. Off by default.
 - Stats for today, 7 days, 30 days, and all time: dictations, words, time spoken, average length, and estimated time saved.
 - Optional start and stop sounds. Off by default.

@@ -59,6 +59,7 @@ extension SessionController {
     private func show(_ outcome: DeliveryOutcome) {
         switch outcome {
         case .inserted: hud.show(.result(.inserted))
+        case .unconfirmed: hud.show(.result(.unconfirmed))
         case .copied(let reason): hud.show(.error(reason))
         case .empty: hud.show(.result(.empty))
         }

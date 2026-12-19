@@ -22,6 +22,9 @@ public struct DeliverySnapshot: Equatable, Sendable {
     public var modifiersHeld: Bool
     /// Speak's own Settings test field is the target, so Speak must still be frontmost.
     public var ownField = false
+    /// A browser that reported no focus both at press and now, which it also does
+    /// with the cursor in a web page's text box. "None" proves nothing there.
+    public var focusUnreliable = false
 
     public init(text: String, accessibilityTrusted: Bool, secureInput: Bool, pressPID: Int32?,
                 frontmostPID: Int32?, focus: FocusQuery, modifiersHeld: Bool) {
@@ -51,6 +54,7 @@ public func evaluateDelivery(_ s: DeliverySnapshot) -> DeliveryDecision {
     let appChanged = s.ownField ? s.frontmostPID != nil : s.pressPID == nil || s.frontmostPID != s.pressPID
     if appChanged { return .copy(reason: .appChanged, concealed: false) }
     switch s.focus {
+    case .none where s.focusUnreliable: break
     case .none: return .copy(reason: .noField, concealed: false)
     case .element(sameAsAtPress: false): return .copy(reason: .focusChanged, concealed: false)
     case .element, .error: break // An unreadable focus doesn't block the paste.

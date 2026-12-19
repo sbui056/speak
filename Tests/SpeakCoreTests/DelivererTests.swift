@@ -163,6 +163,32 @@ struct DelivererTests {
         #expect(await deliverer.deliver("Hi", context: context) == .copied(.noField))
     }
 
+    @Test func browserReportingNoFocusStillPastesAndKeepsTheTextOnTheClipboard() async {
+        env.update { $0.bundleID = "com.google.Chrome"; $0.focus = .none }
+        let d = deliverer
+        #expect(await d.deliver("Hi", context: await pressContext()) == .unconfirmed)
+        #expect(env.pastes.count == 1)
+        // Nobody can tell whether the paste landed, so the text must stay retrievable.
+        #expect(pasteboard.current.writes == [.normal])
+        await clock.advance(by: Constants.restoreSlow * 2)
+        #expect(pasteboard.text == "Hi")
+        #expect(await d.canUndo == false)
+    }
+
+    @Test func browserFieldThatLostFocusStillCopies() async {
+        env.update { $0.bundleID = "com.google.Chrome" }
+        let context = await pressContext()
+        env.update { $0.focus = .none }
+        #expect(await deliverer.deliver("Hi", context: context) == .copied(.noField))
+        #expect(env.pastes.isEmpty)
+    }
+
+    @Test func otherAppsReportingNoFocusStillCopy() async {
+        env.update { $0.focus = .none }
+        #expect(await deliverer.deliver("Hi", context: await pressContext()) == .copied(.noField))
+        #expect(env.pastes.isEmpty)
+    }
+
     @Test func accessibilityQueryErrorStillPastes() async {
         env.update { $0.focus = .error }
         #expect(await deliverer.deliver("Hi", context: await pressContext()) == .inserted)

@@ -28,9 +28,9 @@ public final class HUDModel {
         case .error(let message):
             // Already shown: don't repeat it, but don't leave "processing" up either.
             guard !shownRecently(message) else { return hide() }
-            set(new, hideAfter: Constants.hudError)
-        case .result:
-            set(new, hideAfter: Constants.hudOK)
+            set(new, hideAfter: message.displayTime)
+        case .result(let message):
+            set(new, hideAfter: message == .unconfirmed ? Constants.hudCopied : Constants.hudOK)
         case .listening, .processing, .rewriting:
             set(new, hideAfter: nil)
         }
@@ -38,11 +38,11 @@ public final class HUDModel {
 
     /// While the pointer is over an error, it stays up; leaving restarts its timer.
     public func hover(_ inside: Bool) {
-        guard case .error = content else { return }
+        guard let content, case .error(let message) = content else { return }
         if inside {
             hideTask?.cancel()
-        } else if let content {
-            set(content, hideAfter: Constants.hudError)
+        } else {
+            set(content, hideAfter: message.displayTime)
         }
     }
 
@@ -103,5 +103,16 @@ public final class HUDModel {
         if recentErrors.contains(where: { $0.message == message }) { return true }
         recentErrors.append((message, now))
         return false
+    }
+}
+
+private extension Messages {
+    /// How long the HUD shows this as an error. Missing Accessibility stays longer:
+    /// it copies too, but the user has to open Settings.
+    var displayTime: Duration {
+        switch self {
+        case .secure, .appChanged, .noField, .focusChanged, .modifiers: Constants.hudCopied
+        default: Constants.hudError
+        }
     }
 }

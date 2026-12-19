@@ -67,6 +67,8 @@ public enum SessionStage: Equatable, Sendable {
 /// How the delivery ended. A copy carries the reason shown to the user.
 public enum DeliveryOutcome: Equatable, Sendable {
     case inserted
+    /// Pasted into a browser that couldn't say whether a text box was focused; also left on the clipboard.
+    case unconfirmed
     case copied(Messages)
     case empty
 }

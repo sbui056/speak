@@ -32,14 +32,27 @@ final class SystemDeliveryEnvironment: DeliveryEnvironment {
             // Safe: the type ID was checked above.
             let element = unsafeDowncast(value, to: AXUIElement.self)
             AXUIElementSetMessagingTimeout(element, Self.axTimeout)
+            if await isBrowserPage(element) {
+                Log.insert.info("focused element is the web page")
+                return .none
+            }
             return .element(ElementRef(AXBox(element)))
         case .noValue:
+            Log.insert.info("focused element none")
             return .none
         default:
             // Common in Electron apps; it doesn't block the paste.
             Log.insert.info("focused element query failed code=\(error.rawValue, privacy: .public)")
             return .error
         }
+    }
+
+    /// With no text box selected, a browser can report the page itself as focused.
+    private func isBrowserPage(_ element: AXUIElement) async -> Bool {
+        guard Constants.browsers.contains(await frontmostBundleID() ?? "") else { return false }
+        var role: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .success else { return false }
+        return (role as? String) == "AXWebArea"
     }
 
     func isSameElement(_ a: ElementRef, _ b: ElementRef) async -> Bool {

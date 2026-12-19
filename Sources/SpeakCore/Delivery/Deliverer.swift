@@ -142,6 +142,9 @@ public actor Deliverer {
             focus: await compare(focusNow, with: context?.focus),
             modifiersHeld: modifiersHeld)
         snapshot.ownField = context?.ownField ?? false
+        if case .none = focusNow, case .none? = context?.focus {
+            snapshot.focusUnreliable = Constants.browsers.contains(await env.frontmostBundleID() ?? "")
+        }
 
         // The session ended (sleep, quit) while we waited: touch nothing.
         if Task.isCancelled { return .empty }
@@ -153,8 +156,8 @@ public actor Deliverer {
             return .copied(reason)
         case .paste:
             await recordUndo(for: text, pid: snapshot.frontmostPID, focus: focusNow)
-            await paste(text)
-            return .inserted
+            await paste(text, keepOnClipboard: snapshot.focusUnreliable)
+            return snapshot.focusUnreliable ? .unconfirmed : .inserted
         }
     }
 
@@ -170,9 +173,11 @@ public actor Deliverer {
         await restoreIfUnchanged(pending)
     }
 
-    private func paste(_ text: String) async {
-        let saved = await pasteboard.snapshot()
-        let ours = await pasteboard.write(text, as: .transient)
+    /// `keepOnClipboard`: the paste may not have landed, so leave the text there like a
+    /// copy instead of putting the user's clipboard back.
+    private func paste(_ text: String, keepOnClipboard: Bool) async {
+        let saved = keepOnClipboard ? nil : await pasteboard.snapshot()
+        let ours = await pasteboard.write(text, as: keepOnClipboard ? .normal : .transient)
         await env.postPaste(keyCode: keyCode(for: "v", in: await env.keyboardLayout()))
         // A lazy or promised item can't be restored faithfully, so leave the text in place.
         guard let saved else { return }

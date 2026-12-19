@@ -22,6 +22,7 @@ public enum Messages: Hashable, Sendable {
     case busy
     case empty
     case inserted
+    case unconfirmed
     case copied
     case restart
     case loginApprove
@@ -52,6 +53,7 @@ public enum Messages: Hashable, Sendable {
         case .busy: "Finish or cancel the preview first"
         case .empty: "Didn't catch that"
         case .inserted: "Inserted"
+        case .unconfirmed: "Copied — pasted if a text box was selected"
         case .copied: "Copied to clipboard"
         case .restart: "Speech engine stopped responding — restart Speak"
         case .loginApprove: "Approve Speak in System Settings → General → Login Items"
@@ -65,7 +67,7 @@ public enum Messages: Hashable, Sendable {
     /// actually showed up in the test field, since a sent ⌘V can still go nowhere.
     public static func typingTest(_ outcome: DeliveryOutcome, landed: Bool) -> Messages {
         switch outcome {
-        case .inserted: landed ? .typingTestPassed : .typingTestNotReceived
+        case .inserted, .unconfirmed: landed ? .typingTestPassed : .typingTestNotReceived
         case .copied(let reason): .typingTestFailed(reason: reason.text)
         case .empty: .typingTestNotReceived
         }

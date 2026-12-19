@@ -46,6 +46,36 @@ struct HUDModelTests {
         #expect(await eventually { hud.content == nil })
     }
 
+    /// The text is already on the clipboard, so there's nothing to act on.
+    @Test(arguments: [Messages.noField, .focusChanged, .appChanged, .modifiers, .secure])
+    func copiedInsteadHidesSooner(_ message: Messages) async {
+        let clock = TestClock()
+        let hud = HUDModel(clock: clock)
+        hud.show(.error(message))
+        await clock.advance(by: .milliseconds(1490))
+        #expect(hud.content == .error(message))
+        await clock.advance(by: .milliseconds(20))
+        #expect(await eventually { hud.content == nil })
+    }
+
+    @Test func unconfirmedPasteGetsTimeToRead() async {
+        let clock = TestClock()
+        let hud = HUDModel(clock: clock)
+        hud.show(.result(.unconfirmed))
+        await clock.advance(by: Constants.hudCopied - .milliseconds(10))
+        #expect(hud.content == .result(.unconfirmed))
+        await clock.advance(by: .milliseconds(20))
+        #expect(await eventually { hud.content == nil })
+    }
+
+    @Test func errorsThatNeedActionStayLonger() async {
+        let clock = TestClock()
+        let hud = HUDModel(clock: clock)
+        hud.show(.error(.accessibility))
+        await clock.advance(by: Constants.hudError - .milliseconds(10))
+        #expect(hud.content == .error(.accessibility))
+    }
+
     @Test func everyChangeIsReported() async {
         let clock = TestClock()
         let hud = HUDModel(clock: clock)

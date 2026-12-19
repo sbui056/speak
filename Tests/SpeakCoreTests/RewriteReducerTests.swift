@@ -173,6 +173,8 @@ struct RewriteReducerTests {
     @Test func failedRewriteFallsBackToTheLiteral() {
         let (state, effects) = run(session(.concise) + [.rewritten(s1, nil)])
         #expect(effects.first == .deliver(s1, literal))
+        let (_, unsure) = reduce(state, .delivered(s1, .unconfirmed))
+        #expect(unsure.first == .showHUD(.result(.unconfirmed))) // never claims it was inserted
         let (_, done) = reduce(state, .delivered(s1, .inserted))
         #expect(done == [.showHUD(.result(.rewriteFallback(mode: "Concise"))), .endSession(s1)])
     }

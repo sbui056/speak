@@ -24,6 +24,7 @@ struct MessagesTests {
         (.busy, "Finish or cancel the preview first"),
         (.empty, "Didn't catch that"),
         (.inserted, "Inserted"),
+        (.unconfirmed, "Copied — pasted if a text box was selected"),
         (.copied, "Copied to clipboard"),
         (.restart, "Speech engine stopped responding — restart Speak"),
         (.loginApprove, "Approve Speak in System Settings → General → Login Items"),

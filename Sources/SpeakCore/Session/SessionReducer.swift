@@ -234,6 +234,7 @@ struct Reducer {
         switch outcome {
         case .inserted:
             finish(.result(state.usedPartialFallback ? .finalize : state.resultNote ?? .inserted))
+        case .unconfirmed: finish(.result(.unconfirmed))
         case .copied(let reason): finish(reason == .copied ? .result(.copied) : .error(reason))
         case .empty: finish(.result(.empty))
         }
