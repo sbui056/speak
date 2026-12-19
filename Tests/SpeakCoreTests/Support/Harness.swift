@@ -29,9 +29,25 @@ final class Harness {
         Task { await controller.listen(to: keys) }
     }
 
-    func hold(for duration: Duration) async {
+    /// Presses the hotkey and waits until the session saw it. Under load the press can
+    /// arrive after the clock moved, which starts the hold timer late. A press the
+    /// session refuses leaves it idle, and the wait just runs out.
+    func press() async {
         hotkey.press()
-        await clock.advance(by: duration)
+        _ = await eventually { phase != .idle }
+    }
+
+    /// Presses and keeps holding, without a release.
+    func pressAndHold(for duration: Duration) async {
+        await press()
+        let untilListening = min(duration, Constants.hold)
+        await clock.advance(by: untilListening)
+        if duration > Constants.hold { _ = await eventually { phase != .arming } }
+        await clock.advance(by: duration - untilListening)
+    }
+
+    func hold(for duration: Duration) async {
+        await pressAndHold(for: duration)
         hotkey.release()
         await clock.advance(by: .milliseconds(100))
     }

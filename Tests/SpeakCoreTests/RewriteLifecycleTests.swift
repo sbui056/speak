@@ -137,8 +137,13 @@ struct RewriteLifecycleTests {
         // The on-device model idles down a few seconds after the key-press prewarm;
         // a long dictation would otherwise start its rewrite cold.
         let h = polished()
-        await h.hold(for: Constants.hold + Constants.prewarmRefresh * 2 + .milliseconds(500))
+        await h.press()
+        // Each refresh starts the next timer, so under load the third can come late.
+        #expect(await h.clock.advance(until: { h.rewriter.prewarms.count == 3 }))
+        #expect(h.clock.elapsed >= Constants.hold + Constants.prewarmRefresh * 2)
         #expect(h.rewriter.prewarms == Array(repeating: rewriteInstructions(.polished), count: 3))
+        h.hotkey.release()
+        #expect(await eventually { h.phase != .listening })
         await h.clock.advance(by: Constants.prewarmRefresh * 2)
         #expect(h.rewriter.prewarms.count == 3)
     }
@@ -179,8 +184,7 @@ struct RewriteLifecycleTests {
 
     @Test func slowModelTimesOutToTheLiteral() async {
         let h = polished { $0.rewriter.configure { $0.gated = true } }
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(1500))
+        await h.pressAndHold(for: .milliseconds(1500))
         // The rewrite can't start before the release, so the watchdog runs at least this long.
         let start = h.clock.elapsed
         h.hotkey.release()

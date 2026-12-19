@@ -60,8 +60,7 @@ struct LifecycleTests {
 
     @Test func chordAbortsWithoutHUD() async {
         let h = Harness()
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(150))
+        await h.pressAndHold(for: .milliseconds(150))
         h.hotkey.emit(.chord)
         await h.clock.advance(by: .milliseconds(100))
         h.hotkey.release()
@@ -74,8 +73,7 @@ struct LifecycleTests {
 
     @Test func rapidPressReleasePressLeavesNoStuckMic() async {
         let h = Harness()
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(20))
+        await h.pressAndHold(for: .milliseconds(20))
         h.hotkey.release()
         await h.clock.advance(by: .milliseconds(20))
         await h.hold(for: .milliseconds(1500))
@@ -109,8 +107,7 @@ struct LifecycleTests {
     @Test func slowEngineStartDuringHoldStillDelivers() async {
         let h = Harness()
         h.audio.configure { $0.gated = true }
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(400))
+        await h.pressAndHold(for: .milliseconds(400))
         #expect(await eventually { h.audio.waitingStarts > 0 }) // opening an empty gate is a no-op
         h.audio.openGate()
         await h.clock.advance(by: .milliseconds(600))
@@ -121,8 +118,7 @@ struct LifecycleTests {
 
     @Test func escWhileListeningCancels() async {
         let h = Harness()
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(500))
+        await h.pressAndHold(for: .milliseconds(500))
         h.hotkey.emit(.cancel)
         await h.clock.advance(by: .milliseconds(50))
         #expect(await eventually { h.phase == .idle })
@@ -136,8 +132,7 @@ struct LifecycleTests {
 
     @Test func deviceChangeFails() async {
         let h = Harness()
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(500))
+        await h.pressAndHold(for: .milliseconds(500))
         // An unplug before the start finishes has no listener and is lost (was a 1-in-30 flake).
         #expect(await eventually { h.audio.isOpen })
         h.audio.unplug()
@@ -150,8 +145,7 @@ struct LifecycleTests {
     @Test func busyMicFails() async {
         let h = Harness()
         h.audio.configure { $0.failure = .busy }
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(50))
+        await h.pressAndHold(for: .milliseconds(50))
         #expect(await eventually { h.phase == .idle })
         #expect(await eventually { h.hud == .error(.micBusy) })
     }
@@ -195,8 +189,7 @@ struct LifecycleTests {
 
     @Test func lostKeyUpIsCaughtByWatchdog() async {
         let h = Harness()
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(500))
+        await h.pressAndHold(for: .milliseconds(500))
         h.hotkey.loseRelease()
         let lost = h.clock.elapsed
         #expect(await h.clock.advance(until: { h.phase == .idle }))
@@ -261,8 +254,7 @@ struct LifecycleTests {
         // Session 1: a tap while its engine is still starting.
         await h.hold(for: .milliseconds(50))
         // Session 2 presses before session 1's start has finished.
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(50))
+        await h.pressAndHold(for: .milliseconds(50))
         // Finish starts newest-first: if starts weren't ordered across sessions,
         // session 1's late stop would close session 2's engine.
         // Starts run one at a time, so each gate appears only after the previous
@@ -283,8 +275,7 @@ struct LifecycleTests {
 
     @Test func quitWhileListeningClosesTheMic() async {
         let h = Harness()
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(500))
+        await h.pressAndHold(for: .milliseconds(500))
         await h.controller.shutdown()
         #expect(await eventually { !h.audio.isOpen })
     }
@@ -303,8 +294,7 @@ struct LifecycleTests {
         let h = Harness()
         h.transcriber.configure { $0.hangOnFinalize = true }
         await h.hold(for: .milliseconds(1000))
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(50))
+        await h.pressAndHold(for: .milliseconds(50))
         #expect(await eventually { h.phase == .finalizing })
         #expect(h.controller.state.current == SessionID(1))
     }
@@ -329,7 +319,7 @@ struct SoundCueTests {
         #expect(await eventually { h.phase == .idle })
         #expect(await eventually { cues().count == 2 })
         #expect(cues().map(\.0) == [.start, .stop])
-        #expect(cues()[1].1 == false)
+        #expect(cues().last?.1 == false)
     }
 
     @Test func aTapIsSilent() async {
@@ -343,13 +333,12 @@ struct SoundCueTests {
     @Test func cancellingAfterTheStartSoundStillPlaysStop() async {
         let h = Harness()
         let cues = recordCues(h)
-        h.hotkey.press()
-        await h.clock.advance(by: .milliseconds(500))
+        await h.pressAndHold(for: .milliseconds(500))
         #expect(await eventually { h.phase == .listening })
         h.controller.send(.cancel)
         #expect(await eventually { cues().count == 2 })
         #expect(cues().map(\.0) == [.start, .stop])
-        #expect(cues()[1].1 == false)
+        #expect(cues().last?.1 == false)
         h.hotkey.release()
     }
 
