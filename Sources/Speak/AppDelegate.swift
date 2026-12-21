@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let dictionary = self.dictionary
         menuBar = MenuBarController(app: app, openSettings: { settings.show() }, openDictionary: { dictionary.show() },
                                     openHistory: { dictionary.show(.history) })
-        hud = HUDPanelController(controller: app.controller, openSettings: { settings.show() })
+        hud = HUDPanelController(controller: app.controller, position: { [unowned self] in self.app.hudPosition }, openSettings: { settings.show() })
         preview = PreviewPanelController(controller: app.controller)
         Task {
             let missing = await app.start()

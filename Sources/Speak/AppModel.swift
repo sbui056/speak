@@ -80,6 +80,14 @@ final class AppModel {
         }
     }
 
+    /// Where the floating dictation HUD appears. Near input by default.
+    var hudPosition: HUDPosition {
+        didSet {
+            UserDefaults.standard.set(hudPosition.rawValue, forKey: Keys.hudPosition)
+            Log.session.info("hud position=\(self.hudPosition.rawValue, privacy: .public)")
+        }
+    }
+
     var hotkey: HotkeyChoice {
         didSet {
             UserDefaults.standard.set(hotkey.rawValue, forKey: Keys.hotkey)
@@ -107,6 +115,7 @@ final class AppModel {
         static let alwaysPreview = "alwaysPreview"
         static let history = "history"
         static let sounds = "sounds"
+        static let hudPosition = "hudPosition"
     }
 
     // MARK: Lifecycle
@@ -128,6 +137,7 @@ final class AppModel {
         history = HistoryModel(files: .standard, isOn: historyOn)
         usage = UsageModel(files: .standard)
         soundsOn = defaults.bool(forKey: Keys.sounds)
+        hudPosition = defaults.string(forKey: Keys.hudPosition).flatMap(HUDPosition.init(rawValue:)) ?? .nearInput
 
         let clock = ContinuousClock()
         var hotkeySource: any HotkeySource = EventTapHotkey()
