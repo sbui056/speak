@@ -154,6 +154,12 @@ private struct SettingsView: View {
             }
 
             Section("General") {
+                Picker("Status bubble", selection: $app.hudPosition) {
+                    ForEach(HUDPosition.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Text("Near input places the bubble next to your typing cursor or text box, falling back to bottom center when unavailable.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 Toggle("Start and stop sounds", isOn: $app.soundsOn)
                 Toggle("Launch at login", isOn: Binding(get: { app.launchAtLogin },
                                                         set: { app.setLaunchAtLogin($0) }))
