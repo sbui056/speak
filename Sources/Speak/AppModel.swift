@@ -38,6 +38,7 @@ final class AppModel {
     @ObservationIgnored private let rewriter: any Rewriter
     @ObservationIgnored private let soundCues = SoundCues()
     @ObservationIgnored private var hotkeyTask: Task<Void, Never>?
+    @ObservationIgnored private var externalTriggers: ExternalTriggerListener?
     @ObservationIgnored private var installing = false
     /// Started at release; split into stages as the session reports them.
     @ObservationIgnored private var timer = DictationTimer()
@@ -213,6 +214,7 @@ final class AppModel {
         sendRewriteSettings()
         Task { await controller.run() }
         observeSystem()
+        startExternalTriggers()
         Task { await refreshRewriteAvailability() }
         await permissions.refresh()
         startHotkey()
@@ -313,6 +315,16 @@ final class AppModel {
         let keys = hotkeySource.start(hotkey)
         let controller = self.controller
         hotkeyTask = Task { await controller.listen(to: keys) }
+    }
+
+    private func startExternalTriggers() {
+        let controller = self.controller
+        let listener = ExternalTriggerListener { trigger in
+            Log.session.info("external trigger \(trigger.rawValue, privacy: .public) in \(String(describing: controller.state.phase), privacy: .public)")
+            controller.externalTrigger(trigger)
+        }
+        listener.start()
+        externalTriggers = listener
     }
 
     private func refreshModel() async {
